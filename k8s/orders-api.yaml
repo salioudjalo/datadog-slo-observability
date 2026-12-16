@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-api
+  namespace: orders-lab
+  labels:
+    app: orders-api
+    # Unified service tagging: the same three values tag metrics, traces and logs.
+    tags.datadoghq.com/env: lab
+    tags.datadoghq.com/service: orders-api
+    tags.datadoghq.com/version: "1.0.0"
+spec:
+  # One replica on purpose: the fault-injection state is in memory.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders-api
+  template:
+    metadata:
+      labels:
+        app: orders-api
+        tags.datadoghq.com/env: lab
+        tags.datadoghq.com/service: orders-api
+        tags.datadoghq.com/version: "1.0.0"
+      annotations:
+        # Logs are shaped by the agent BEFORE they leave the cluster (shift-left):
+        #   1. drop health-check noise
+        #   2. mask bearer tokens, e-mail addresses and card-like numbers
+        # The card pattern requires separators (1234 5678 ...): a bare "13-19 digits"
+        # rule would also mask dd.span_id and break log/trace correlation.
+        ad.datadoghq.com/orders-api.logs: |-
+          [{
+            "source": "python",
+            "service": "orders-api",
+            "log_processing_rules": [
+              {"type": "exclude_at_match", "name": "drop_health_checks", "pattern": "\"path\":\\s*\"/health\""},
+              {"type": "mask_sequences", "name": "mask_bearer_tokens", "replace_placeholder": "Bearer [REDACTED]", "pattern": "Bearer\\s+[A-Za-z0-9._~+/=-]+"},
+              {"type": "mask_sequences", "name": "mask_emails", "replace_placeholder": "[REDACTED_EMAIL]", "pattern": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"},
+              {"type": "mask_sequences", "name": "mask_card_numbers", "replace_placeholder": "[REDACTED_PAN]", "pattern": "\\b(?:\\d{4}[ -]){3}\\d{4}\\b"}
+            ]
+          }]
+    spec:
+      containers:
+        - name: orders-api
+          image: orders-api:lab
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DD_ENV
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/env']
+            - name: DD_SERVICE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/service']
+            - name: DD_VERSION
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['tags.datadoghq.com/version']
+            - name: DD_LOGS_INJECTION
+              value: "true"
+            # Traces go to the node's agent over a unix socket (no hostPort/CNI dependency).
+            - name: DD_TRACE_AGENT_URL
+              value: unix:///var/run/datadog/apm.socket
+          volumeMounts:
+            - name: dd-socket
+              mountPath: /var/run/datadog
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: dd-socket
+          hostPath:
+            path: /var/run/datadog
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders-api
+  namespace: orders-lab
+  labels:
+    app: orders-api
+spec:
+  selector:
+    app: orders-api
+  ports:
+    - port: 80
+      targetPort: 8000

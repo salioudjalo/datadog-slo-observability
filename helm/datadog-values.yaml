@@ -1,0 +1,26 @@
+# Datadog Agent for the local kind cluster. Site is EU1: it must match the
+# Terraform provider api_url and the app.datadoghq.eu links.
+# The API key is NOT here: it lives in the Kubernetes secret "datadog-secret"
+# (created by `make agent` from the DD_API_KEY environment variable).
+datadog:
+  site: datadoghq.eu
+  apiKeyExistingSecret: datadog-secret
+  clusterName: sre-lab
+  tags:
+    - env:lab
+  # kind kubelets use self-signed certs.
+  kubelet:
+    tlsVerify: false
+  logs:
+    enabled: true
+    # Opt-in per pod via annotations (see k8s/orders-api.yaml) so we do not
+    # ship kube-system chatter and burn through the trial log quota.
+    containerCollectAll: false
+  apm:
+    socketEnabled: true
+    portEnabled: false
+  processAgent:
+    enabled: false
+  # Keep the footprint small for a laptop.
+  dogstatsd:
+    useHostPort: false

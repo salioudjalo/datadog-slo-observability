@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+notification_email = "you@example.com"
+
+# Optional: route tiers to real tools instead of e-mail.
+# notify_p1 = "@pagerduty-orders-api"
+# notify_p2 = "@slack-sre-alerts"
+# notify_p3 = "@jira-sre"
+
+# Set this to your own repository URL so alert messages link to the right runbooks.
+# runbook_base_url = "https://github.com/<you>/datadog-sre-observability-lab/blob/main/runbooks"

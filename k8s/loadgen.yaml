@@ -1,0 +1,42 @@
+# Steady background traffic (~10 req/s) so SLO and burn-rate math has real data.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: loadgen
+  namespace: orders-lab
+  labels:
+    app: loadgen
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: loadgen
+  template:
+    metadata:
+      labels:
+        app: loadgen
+    spec:
+      containers:
+        - name: loadgen
+          image: curlimages/curl:8.11.1
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              i=0
+              while true; do
+                curl -s -o /dev/null "http://orders-api.orders-lab.svc.cluster.local/orders/$((i % 120))"
+                if [ $((i % 20)) -eq 0 ]; then
+                  curl -s -o /dev/null -X POST -H 'Content-Type: application/json' \
+                    -d '{"customer_email":"jane.doe@example.com","amount":42.5}' \
+                    "http://orders-api.orders-lab.svc.cluster.local/orders"
+                fi
+                curl -s -o /dev/null "http://orders-api.orders-lab.svc.cluster.local/health"
+                i=$((i + 1))
+                sleep 0.1
+              done
+          resources:
+            requests:
+              cpu: 20m
+              memory: 16Mi
+            limits:
+              memory: 64Mi

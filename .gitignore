@@ -1,0 +1,15 @@
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
+terraform/crash.log
+# Secrets and local config
+.env
+*.kubeconfig
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+# Measurement output is committed on purpose only when you copy it into the README
+results/
