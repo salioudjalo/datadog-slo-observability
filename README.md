@@ -1,8 +1,17 @@
-# datadog-sre-observability
+# Datadog SLO Observability
 
-A small, reproducible lab that shows how I approach reliability: define what "healthy" means (SLOs), detect problems fast (tiered, low-noise alerting), keep logs useful and cheap, and **measure** how quickly an injected failure is detected.
+A hands-on Datadog setup for a Kubernetes service: SLO and error-budget burn-rate alerting, a logs pipeline with masking at the agent, APM, and everything defined as code with Terraform.
 
-Everything on the Datadog side is code (Terraform). Everything runs on a laptop (kind). The Datadog site is EU1.
+![orders-api SLOs and golden signals](docs/images/dashboard-slo-golden-signals.png)
+
+## What's inside
+
+- **SLOs:** 99.9% availability and p99 latency under 300 ms over 30 days, with multi-window burn-rate alerts (14.4x over 1h, 6x over 6h)
+- **Alert tiers:** P1 page, P2 chat, P3 ticket; every alert links to a runbook
+- **Logs:** JSON logs, `/health` dropped and PII masked in the agent before ingestion, logs correlated with traces
+- **APM:** FastAPI traced with ddtrace, unified service tagging (env, service, version)
+- **Infrastructure as code:** Terraform manages the SLOs, monitors, dashboard and log pipeline
+- **Chaos test:** a script that injects a fault and measures detection time (results below)
 
 ## What is in it
 
