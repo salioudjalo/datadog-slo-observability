@@ -1,10 +1,10 @@
 # One dashboard, laid out the way an on-call engineer reads it: SLOs first
 # (are we OK?), then the four golden signals (where is it hurting?).
 resource "datadog_dashboard" "golden_signals" {
-  title       = "${var.service} - SLOs and golden signals (${var.env})"
+  title       = "${var.service} - SLOs and golden signals"
   description = "Managed by Terraform. Start with the SLOs, then latency, traffic, errors, saturation."
   layout_type = "ordered"
-  tags        = ["team:sre", "service:${var.service}"]
+  tags        = ["team:sre"]
 
   widget {
     note_definition {
