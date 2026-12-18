@@ -47,6 +47,7 @@ A hands-on Datadog setup for a Kubernetes service: SLO and error-budget burn-rat
 
 | Tier | Alert | Why this shape |
 |---|---|---|
+| P1 page | 5xx rate above 5% over 5 min | the fast symptom alert; added after the first chaos run showed the SLO fast burn is slow on a total outage |
 | P1 page | Fast burn: 14.4x over 1h, confirmed over 5m | spends 2% of the budget per hour; the short window stops it from staying red after recovery |
 | P1 page | Slow burn: 6x over 6h, confirmed over 30m | catches the long, low-grade problem that a threshold never sees |
 | P2 chat | p99 latency above 300 ms (5 min) | user-visible slowness, also feeds the latency SLO |
@@ -88,16 +89,25 @@ Keys are never written to disk or to Git: the agent key goes into a Kubernetes s
 
 ## Measured detection time (MTTD)
 
-Fill this in from your own `make chaos` runs. Do not publish numbers you did not measure.
+Two chaos runs on 2026-12-18, both with 50% of requests returning 5xx (the fault is injected through `/admin/fault`).
 
-| Run | Fault | First P1 alert | First alert (any tier) |
-|---|---|---|---|
-| TODO (date) | error rate 50% | TODO s | TODO s |
-| TODO (date) | latency +800 ms | TODO s | TODO s |
+| Alert | Run 1 | Run 2 |
+|---|---|---|
+| P2 error log spike | 78 s | 78 s |
+| P1 5xx rate above 5% (5m) | did not exist yet | 156 s (2.6 min) |
+| P1 SLO fast burn (14.4x, 1h/5m) | about 15 min 17 s | not observed past about 5 min |
+| P1 SLO slow burn (6x, 6h/30m) | did not alert in 15 min | not observed past about 5 min |
+| P3 50% of budget consumed | did not alert (correct, see below) | not observed |
 
-MTTD is measured from the moment the fault is injected to the monitor state `Alert` as returned by the Datadog API, polled every 15 seconds. Target from the job spec: under 15 minutes.
+MTTD is measured from the moment the fault is injected to the monitor state `Alert` as returned by the Datadog API, polled every 15 seconds. The target from the job spec is under 15 minutes.
 
-Screenshots to add to `docs/`: dashboard in a healthy state, dashboard during the fault, the burn-rate monitor firing, the log explorer showing masked e-mails.
+**What the first run showed.** The 5-minute burn rate reached about 500 within minutes, but the 1-hour burn rate only crossed 14.4 after about 15 minutes. The maths says it should have crossed in about 2, so the long window lags. I did not establish the cause. The Run 1 fast-burn time is read from the monitor's event timeline, because the script's 15-minute timeout ended 3 seconds earlier.
+
+**What I changed.** I added the direct 5xx-rate monitor, which pages in about 2.6 minutes on the same fault. The SLO burn alerts stay for what they are good at: budget-level signals.
+
+**Why the 50% budget alert is expected to stay quiet.** 15 minutes at 50% errors is about 7.5 minutes of full outage, which is about 17% of the 43-minute budget.
+
+**Caveat on Run 2.** The script stops 120 seconds after the first P1 alert, so the SLO monitors were watched for only about 2 minutes after it. Run 2 says nothing about them. A longer run, and a run with latency injected instead of errors, are still to do.
 
 ## Limits (honest)
 
@@ -105,6 +115,7 @@ Screenshots to add to `docs/`: dashboard in a healthy state, dashboard during th
 - The latency SLO is monitor-based (time in compliance), not request-based.
 - Notifications go to e-mail. In production the tiers route to PagerDuty / Slack / ticketing through the `notify_p*` variables.
 - No capacity or load-testing section yet: that is the next addition (breaking-point test and capacity plan).
+- The SLO burn-rate alerts react slowly on a total outage (about 15 min measured), so they are paired with a faster symptom alert.
 
 ## Built with AI, on purpose
 
