@@ -180,3 +180,35 @@ resource "datadog_monitor" "no_traffic" {
 
   include_tags = true
 }
+
+# ---------------- P1: 5xx rate (symptom, fast; independent of SLO window lag) ----------------
+# Measured: the SLO fast-burn alert took ~15 min on a total outage, so we page on the symptom too.
+resource "datadog_monitor" "error_rate_5xx" {
+  name     = "[P1][${var.service}] 5xx error rate above 5% (5m)"
+  type     = "query alert"
+  priority = 1
+  tags     = concat(local.common_tags, ["severity:p1", "signal:symptom"])
+
+  query = "sum(last_5m):${local.errors_query} / ${local.hits_query} > 0.05"
+
+  monitor_thresholds {
+    critical = 0.05
+  }
+
+  notify_no_data      = false
+  require_full_window = false
+
+  message = <<-EOT
+    {{#is_alert}}
+    More than 5% of requests to **${var.service}** returned 5xx over the last 5 minutes. Users are affected now.
+    {{/is_alert}}
+    {{#is_recovery}}5xx rate is back under 5%.{{/is_recovery}}
+
+    Runbook: ${var.runbook_base_url}/slo-burn-rate-response.md
+    Dashboard: https://app.datadoghq.eu/dashboard/lists?q=${var.service}
+
+    ${local.p1_handle}
+  EOT
+
+  include_tags = true
+}

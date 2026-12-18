@@ -60,7 +60,7 @@ tf-destroy: ## terraform destroy
 	terraform -chdir=terraform destroy
 
 chaos: $(VENV)/bin/python ## Inject a fault and measure MTTD (needs DD_API_KEY, DD_APP_KEY)
-	DD_SITE=$(DD_SITE) $(VENV)/bin/python scripts/chaos_mttd.py --error-rate 0.5
+	DD_SITE=$(DD_SITE) $(VENV)/bin/python scripts/chaos_mttd.py --error-rate 0.5 --timeout 1500
 
 down: ## Delete the kind cluster
 	kind delete cluster --name $(CLUSTER)
